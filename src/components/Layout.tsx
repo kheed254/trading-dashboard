@@ -58,6 +58,12 @@ const IconCopyTrading = () => (
   </svg>
 );
 
+const IconQuickStrategy = () => (
+  <svg viewBox="0 0 24 24" className="w-4 h-4" fill="currentColor">
+    <path d="M13 2L4 14h6l-1 8 9-12h-6l1-8z" />
+  </svg>
+);
+
 const IconTradingView = () => (
   <svg viewBox="0 0 24 24" className="w-4 h-4" fill="currentColor">
     <path d="M3 3h2v16h16v2H3V3zm4 11l3.5-5 3 3L18 6l1.6 1.2-6 8-3-3-2.9 4.2L7 14z" />
@@ -127,6 +133,7 @@ const navItems = [
   { label: 'Manual Trader', to: '/manual_trader', Icon: IconManualTrader },
   { label: 'Copy Trading', to: '/copy_trading', Icon: IconCopyTrading },
   { label: 'TradingView', to: '/tradingview', Icon: IconTradingView },
+  { label: 'Quick Strategy', to: '/quick_strategy', Icon: IconQuickStrategy },
 ];
 
 function fmtMoney(n: number) {
@@ -165,7 +172,7 @@ export default function Layout() {
     setResetCount((c) => c + 1);
   };
   // Bot Builder has its own (bot-specific) strip, so don't show a second one there
-  const showReportDock = !hideNav && location.pathname !== '/bot_builder';
+  const showReportDock = !hideNav && location.pathname !== '/bot_builder' && location.pathname !== '/quick_strategy';
   const { status: botStatus } = useBotStatus();
 
   const tab: 'real' | 'demo' = activeTab ?? (user?.isVirtual ? 'demo' : 'real');
@@ -190,7 +197,7 @@ export default function Layout() {
   };
 
   const handleDockRun = () => {
-    if (location.pathname === '/bot_builder') {
+    if (location.pathname === '/bot_builder' || location.pathname === '/quick_strategy') {
       window.dispatchEvent(new CustomEvent('sfx-toggle-run'));
     } else {
       navigate('/bot_builder');

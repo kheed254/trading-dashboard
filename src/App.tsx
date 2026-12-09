@@ -4,6 +4,7 @@ import { AuthWsProvider } from './lib/auth-ws-context';
 import Landing from './pages/Landing';
 import Dashboard from './pages/Dashboard';
 import BotBuilder from './pages/BotBuilder';
+import QuickStrategy from './pages/QuickStrategy';
 import TradingBots from './pages/TradingBots';
 import BulkTrader from './pages/BulkTrader';
 import AnalysisTool from './pages/AnalysisTool';
@@ -23,6 +24,7 @@ export default function App() {
             <Route path="/" element={<Landing />} />
             <Route path="/dashboard" element={<Dashboard />} />
             <Route path="/bot_builder" element={<BotBuilder />} />
+            <Route path="/quick_strategy" element={<QuickStrategy />} />
             <Route path="/trading_bots" element={<TradingBots />} />
             <Route path="/bulk_trader" element={<BulkTrader />} />
             <Route path="/analysis_tool" element={<AnalysisTool />} />
