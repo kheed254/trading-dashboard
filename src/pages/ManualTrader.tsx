@@ -54,6 +54,7 @@ export default function ManualTrader() {
   const autoTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const autoTradeRef = useRef(false);
   autoTradeRef.current = autoTrade;
+  const handleTradeRef = useRef<(d: 'primary' | 'secondary') => Promise<void>>(async () => {});
 
   // Live payouts
   const [primaryPayout, setPrimaryPayout] = useState<number | null>(null);
@@ -61,6 +62,10 @@ export default function ManualTrader() {
 
   // Stake
   const [stake, setStake] = useState(10);
+
+  // Number of ticks (how long each trade lasts)
+  const [ticks, setTicks] = useState(1);
+  const adjustTicks = (delta: number) => setTicks((t) => Math.min(10, Math.max(1, t + delta)));
 
   const { authorized, placeTrade, subscribeProposal, unsubscribeProposal, openTrades } = useAuthWs();
 
@@ -127,7 +132,7 @@ export default function ManualTrader() {
 
     const { primary, secondary, barrier } = getContractTypes();
     const isDigit = primary.startsWith('DIGIT');
-    const duration = isDigit ? 1 : 2;
+    const duration = isDigit ? ticks : Math.max(2, ticks); // Rise/Fall needs at least 2 ticks
 
     const primaryTimeout = setTimeout(() => {
       subscribeProposal(
@@ -149,7 +154,7 @@ export default function ManualTrader() {
       unsubscribeProposal();
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [authorized, symbol, tradeType, selectedDigit, stake]);
+  }, [authorized, symbol, tradeType, selectedDigit, stake, ticks]);
 
   /* ---- Track settled trades for TP/SL ---- */
   const trackedContractIds = useRef(new Set<number>());
@@ -216,7 +221,7 @@ export default function ManualTrader() {
     const contractType = direction === 'primary' ? primary : secondary;
 
     const isDigit = contractType.startsWith('DIGIT');
-    const duration = isDigit ? 1 : 2;
+    const duration = isDigit ? ticks : Math.max(2, ticks); // Rise/Fall needs at least 2 ticks
     const durationUnit = 't';
 
     try {
@@ -228,7 +233,7 @@ export default function ManualTrader() {
         durationUnit,
         barrier,
       });
-      addJournal(`Placing ${contractType} — $${stake.toFixed(2)}`, 'buy');
+      addJournal(`Placing ${contractType} — $${stake.toFixed(2)} · ${duration} tick${duration > 1 ? 's' : ''}`, 'buy');
     } catch (error) {
       console.error('Manual Trader error:', error);
       addJournal(`Error: ${String(error)}`, 'loss');
@@ -236,6 +241,8 @@ export default function ManualTrader() {
       setIsTrading(false);
     }
   };
+
+  handleTradeRef.current = handleTrade;
 
   /* ---- Auto-Trade loop ---- */
   useEffect(() => {
@@ -249,7 +256,7 @@ export default function ManualTrader() {
 
     const run = async () => {
       if (!autoTradeRef.current || targetReached || isTrading) return; // switched off — do nothing
-      await handleTrade(autoDirection);
+      await handleTradeRef.current(autoDirection);
       if (!autoTradeRef.current) return; // switched off while placing — don't schedule another
       autoTimerRef.current = setTimeout(run, autoDelay * 1000);
     };
@@ -453,6 +460,37 @@ export default function ManualTrader() {
                 ${amount}
               </button>
             ))}
+          </div>
+
+          {/* Ticks */}
+          <div className="flex items-center gap-2">
+            <span className="text-xs font-semibold text-gray-500 w-12">Ticks</span>
+            <button
+              onClick={() => adjustTicks(-1)}
+              className="w-8 h-8 rounded-lg bg-white border border-gray-200 text-gray-800 text-lg font-bold hover:bg-gray-50 transition flex items-center justify-center"
+            >
+              −
+            </button>
+            <div className="w-10 text-center bg-white border border-gray-200 rounded-lg py-1 font-bold text-gray-900">{ticks}</div>
+            <button
+              onClick={() => adjustTicks(1)}
+              className="w-8 h-8 rounded-lg bg-white border border-gray-200 text-gray-800 text-lg font-bold hover:bg-gray-50 transition flex items-center justify-center"
+            >
+              +
+            </button>
+            <div className="flex gap-1.5 flex-1">
+              {[1, 2, 3, 5, 10].map((n) => (
+                <button
+                  key={n}
+                  onClick={() => setTicks(n)}
+                  className={`flex-1 py-1 rounded text-xs font-semibold transition ${
+                    ticks === n ? 'bg-[#4db3b0] text-white' : 'bg-white text-gray-600 border border-gray-200 hover:bg-gray-50'
+                  }`}
+                >
+                  {n}
+                </button>
+              ))}
+            </div>
           </div>
 
           {/* Action Buttons */}
