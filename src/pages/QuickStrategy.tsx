@@ -296,7 +296,7 @@ export default function QuickStrategy() {
     if (sl > 0 && sessionPlRef.current <= -sl) return stopRun(`Loss threshold reached (-$${Math.abs(sessionPlRef.current).toFixed(2)}) — bot stopped`, 'loss');
 
     if (nextTimerRef.current) clearTimeout(nextTimerRef.current);
-    nextTimerRef.current = setTimeout(tradeNow, 700);
+    nextTimerRef.current = setTimeout(tradeNow, 150);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [openTrades]);
 

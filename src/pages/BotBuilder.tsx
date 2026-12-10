@@ -456,18 +456,42 @@ export default function BotBuilder() {
     placeTrade({ symbol, contractType: derivContractType, stake, duration, durationUnit, barrier });
   };
 
+  // ---- fast run loop: next trade ~0.15s after the last one finishes ----
+  // waitingBuyRef: a buy was sent and has not shown up yet (never send a second one meanwhile)
+  const waitingBuyRef = useRef(0);
+  const knownIdsRef = useRef<Set<number>>(new Set());
+  const [loopTick, setLoopTick] = useState(0);
+
   useEffect(() => {
     if (!botRunning || activeContractId || !authorized) return;
+
+    // our buy was just sent: wait for it to appear (max 8s), then follow it
+    if (waitingBuyRef.current) {
+      const fresh = openTrades.find((t) => !knownIdsRef.current.has(t.contract_id));
+      if (fresh) { waitingBuyRef.current = 0; setActiveContractId(fresh.contract_id); return; }
+      if (Date.now() - waitingBuyRef.current < 8000) return;
+      waitingBuyRef.current = 0; // no answer from Deriv: allow a retry
+    }
+
+    // a trade is still open: just follow it
+    const newestOpen = openTrades.find((t) => !t.is_sold);
+    if (newestOpen) { setActiveContractId(newestOpen.contract_id); return; }
+
     const delay = setTimeout(() => {
       if (!botRunningRef.current) return; // stopped while waiting
-      const newestOpen = openTrades.find((t) => !t.is_sold);
-      if (newestOpen) { setActiveContractId(newestOpen.contract_id); return; }
+      knownIdsRef.current = new Set(openTrades.map((t) => t.contract_id));
+      waitingBuyRef.current = Date.now();
       placeOneTrade();
-      setTimeout(() => { const newest = openTrades.find((t) => !t.is_sold); if (newest) setActiveContractId(newest.contract_id); }, 1200);
-    }, 900);
+      setTimeout(() => {
+        if (waitingBuyRef.current && Date.now() - waitingBuyRef.current >= 7900) {
+          waitingBuyRef.current = 0;
+          setLoopTick((x) => x + 1); // wake the loop so it can retry
+        }
+      }, 8000);
+    }, 150);
     return () => clearTimeout(delay);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [botRunning, activeContractId, authorized, openTrades]);
+  }, [botRunning, activeContractId, authorized, openTrades, loopTick]);
 
   const toggleRun = () => {
     if (!authorized) { alert('Please log in to run the bot.'); return; }
@@ -478,6 +502,7 @@ export default function BotBuilder() {
       setMobileReportOpen(true);
     }
     botRunningRef.current = next;
+    waitingBuyRef.current = 0;
     setBotRunning(next);
     const stillOpen = sessionTrades.some((t) => !t.is_sold);
     addJournal(
